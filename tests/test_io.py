@@ -168,7 +168,7 @@ def test_reruns_remove_stale_points_and_sets_but_preserve_siblings(existing_outp
     assert (config.output_dir / "notes.txt").read_text() == "Keep this file.\n"
 
 
-@pytest.mark.parametrize("artifact", ["design_points.csv", "bayes_files"])
+@pytest.mark.parametrize("artifact", ["design_points.csv", "bayes_files", "design_state.json"])
 @pytest.mark.parametrize("kind", ["symlink", "dangling_symlink", "wrong_type"])
 def test_incompatible_managed_destinations_are_rejected(tmp_path, artifact, kind):
     config = build_config(tmp_path / "output")

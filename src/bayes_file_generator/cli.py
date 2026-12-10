@@ -8,7 +8,8 @@ from typing import Sequence
 
 from .config import ConfigError, load_config, resolve_path
 from .io import write_output_files
-from .sampler import sample_design_points
+from .campaign import build_campaign
+from .lhs import DesignError
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -43,8 +44,8 @@ def run_generation(
             ),
         )
 
-    design_points = sample_design_points(config)
-    return write_output_files(config, design_points)
+    design_points, state = build_campaign(config)
+    return write_output_files(config, design_points, state=state)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -53,7 +54,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         design_points_path, bayes_paths = run_generation(args.config, args.output_dir)
-    except (ConfigError, OSError) as exc:
+    except (ConfigError, DesignError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 

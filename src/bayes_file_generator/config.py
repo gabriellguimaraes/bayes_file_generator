@@ -8,6 +8,7 @@ from typing import Any
 import yaml
 
 from .models import AppConfig, BayesFileSet, ParameterSpec, PriorSpec, SamplingConfig
+from .lhs import DesignError, _validate_options, _validate_sizes
 
 DEFAULT_OUTPUT_DIR = "output"
 SUPPORTED_PRIOR = "uniform"
@@ -48,19 +49,7 @@ def parse_config(raw_config: Any, config_file: Path) -> AppConfig:
     if random_seed is not None and not _is_int(random_seed):
         raise ConfigError("random_seed must be an integer when provided")
 
-    sampling_data = _require_mapping(
-        config_data.get("sampling"), "sampling", {"method", "n_design_points"}
-    )
-    sampling_method = _require_string(sampling_data.get("method"), "sampling.method")
-    if sampling_method != SUPPORTED_SAMPLING_METHOD:
-        raise ConfigError(
-            f"Unsupported sampling method '{sampling_method}'. Expected '{SUPPORTED_SAMPLING_METHOD}'."
-        )
-
-    n_design_points = _require_positive_int(
-        sampling_data.get("n_design_points"),
-        "sampling.n_design_points",
-    )
+    sampling = _parse_sampling(config_data.get("sampling"), config_file.parent, random_seed)
 
     raw_parameters = _require_list(config_data.get("parameters"), "parameters")
     if not raw_parameters:
@@ -97,10 +86,7 @@ def parse_config(raw_config: Any, config_file: Path) -> AppConfig:
         config_path=config_file,
         output_dir=output_dir,
         random_seed=random_seed,
-        sampling=SamplingConfig(
-            method=sampling_method,
-            n_design_points=n_design_points,
-        ),
+        sampling=sampling,
         parameters=tuple(parameters),
         bayes_file_sets=tuple(file_sets),
     )
@@ -118,6 +104,46 @@ def resolve_path(path_value: str | Path, *, base_dir: Path, field_name: str) -> 
         return (base_dir / Path(path_value).expanduser()).resolve()
     except (RuntimeError, ValueError) as exc:
         raise ConfigError(f"Unable to resolve {field_name}: {path_value}") from exc
+
+
+def _parse_sampling(raw_sampling: Any, base_dir: Path, seed: int | None) -> SamplingConfig:
+    data = _require_mapping(raw_sampling, "sampling", {
+        "method", "n_design_points", "sizes", "optimization", "optimization_budget",
+        "diagnostics", "existing_design", "existing_sizes", "level_weights",
+    })
+    method = _require_string(data.get("method"), "sampling.method")
+    diagnostics = data.get("diagnostics", False)
+    if not isinstance(diagnostics, bool):
+        raise ConfigError("sampling.diagnostics must be a boolean")
+    if method == SUPPORTED_SAMPLING_METHOD:
+        _require_mapping(data, "sampling", {"method", "n_design_points", "diagnostics"})
+        count = _require_positive_int(data.get("n_design_points"), "sampling.n_design_points")
+        return SamplingConfig(method, count, diagnostics=diagnostics)
+    if method != "nested_latin_hypercube":
+        raise ConfigError(f"Unsupported sampling method '{method}'")
+    if "n_design_points" in data:
+        raise ConfigError("Use sampling.sizes instead of n_design_points for nested designs")
+    try:
+        sizes = _validate_sizes(_require_list(data.get("sizes"), "sampling.sizes"))
+        budget = data.get("optimization_budget", 1000)
+        optimization, _ = _validate_options(
+            data.get("optimization"), budget, data.get("level_weights"), sizes, seed
+        )
+        existing = None
+        if "existing_design" in data:
+            existing = resolve_path(data["existing_design"], base_dir=base_dir, field_name="sampling.existing_design")
+        existing_sizes = ()
+        if "existing_sizes" in data:
+            if existing is None:
+                raise ConfigError("sampling.existing_sizes requires existing_design")
+            existing_sizes = _validate_sizes(_require_list(data["existing_sizes"], "sampling.existing_sizes"))
+    except DesignError as exc:
+        raise ConfigError(f"sampling: {exc}") from exc
+    return SamplingConfig(
+        method, sizes[-1], sizes, optimization, budget, diagnostics,
+        existing, existing_sizes,
+        tuple(float(w) for w in data["level_weights"]) if data.get("level_weights") is not None else None,
+    )
 
 
 def _parse_parameter(raw_parameter: Any, index: int) -> ParameterSpec:

@@ -15,7 +15,12 @@ def bayes_file_name(index: int) -> str:
     return f"bayes_file_{index}.dat"
 
 
-def render_bayes_file(design_point: DesignPoint) -> str:
+def render_bayes_file(design_point: DesignPoint, *, value_tokens: Sequence[str] | None = None) -> str:
+    if value_tokens is not None:
+        return "".join(
+            f"{name} {token}\n"
+            for (name, _), token in zip(design_point.parameter_values, value_tokens, strict=True)
+        )
     lines = [
         f"{parameter_name} {format_numeric_value(parameter_value)}"
         for parameter_name, parameter_value in design_point.parameter_values

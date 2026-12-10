@@ -1,0 +1,18 @@
+output_dir: ../output/nested
+random_seed: 42
+
+sampling:
+  method: nested_latin_hypercube
+  sizes: [25, 50, 100, 200, 400]
+  optimization: none
+  optimization_budget: 1000
+  diagnostics: false
+
+parameters:
+  - name: QsmuRatio
+    prior: uniform
+    bounds: [0.55, 0.90]
+  - name: tau0
+    prior: uniform
+    bounds: [0.20, 0.80]
+    output_names: [maxtime, Initial_time_tau_0]

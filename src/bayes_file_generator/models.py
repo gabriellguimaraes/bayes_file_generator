@@ -28,6 +28,13 @@ class BayesFileSet:
 class SamplingConfig:
     method: str
     n_design_points: int
+    sizes: tuple[int, ...] = ()
+    optimization: str = "none"
+    optimization_budget: int = 1000
+    diagnostics: bool = False
+    existing_design: Path | None = None
+    existing_sizes: tuple[int, ...] = ()
+    level_weights: tuple[float, ...] | None = None
 
 
 @dataclass(frozen=True)

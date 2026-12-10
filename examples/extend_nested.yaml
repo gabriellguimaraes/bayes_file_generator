@@ -1,0 +1,20 @@
+# Run nested.yaml first. All 400 original points remain fixed.
+output_dir: ../output/extended
+random_seed: 43
+
+sampling:
+  method: nested_latin_hypercube
+  existing_design: ../output/nested/design_state.json
+  sizes: [800, 1600]
+  optimization: none
+  optimization_budget: 1000
+  diagnostics: false
+
+parameters:
+  - name: QsmuRatio
+    prior: uniform
+    bounds: [0.55, 0.90]
+  - name: tau0
+    prior: uniform
+    bounds: [0.20, 0.80]
+    output_names: [maxtime, Initial_time_tau_0]
