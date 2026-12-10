@@ -1,93 +1,125 @@
-# bayes_file_generator
+# bayes-file-generator
 
-`bayes_file_generator` is a small Python CLI for generating Latin hypercube design points and plain-text parameter files for heavy-ion collision simulation studies that use iEBE-MUSIC-style parameter inputs.
+Generate Latin hypercube designs and `bayes_file_<index>.dat` parameter overrides
+for iEBE-MUSIC. This repository generates inputs only: iEBE controls simulation
+configuration, event execution, and afterburner selection.
 
-## Scope
+## Install on the cluster
 
-The first version is:
-
-- YAML config input.
-- Uniform priors only.
-- Latin hypercube sampling only.
-- One `design_points.csv` file with the point index and all free parameters.
-- One `bayes_file_<index>.dat` per design point containing `parameter value` lines.
-
-## Installation
+Requires Python 3.10+ with `venv` and pip. PyYAML is the only runtime dependency.
 
 ```bash
-python3 -m pip install -e .
+git clone https://github.com/gabriellguimaraes/bayes_file_generator.git
+cd bayes_file_generator
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install .
 ```
 
-For development and tests:
+Reactivate the environment with `. .venv/bin/activate` in a new shell.
 
-```bash
-python3 -m pip install -e .[dev]
-```
-
-## Usage
+## Generate files
 
 ```bash
 bayes-file-generator examples/basic_config.yaml
+bayes-file-generator examples/aliases.yaml
+bayes-file-generator examples/iebe_11d.yaml --output-dir ./output/my_design
 ```
 
-You can override the output directory at runtime:
+`python -m bayes_file_generator CONFIG.yaml` is an equivalent entry point.
 
-```bash
-bayes-file-generator examples/basic_config.yaml --output-dir ./run_output
-```
+| Example | Design points | Output |
+| --- | ---: | --- |
+| `examples/basic_config.yaml` | 4 | Two parameters; flat `bayes_files/` directory |
+| `examples/aliases.yaml` | 8 | One `tau0` sample written as both `maxtime` and `Initial_time_tau_0` |
+| `examples/iebe_11d.yaml` | 256 | Eleven parameters; three sets with 256 files each |
 
-## Config schema
+The examples default to separate directories under `output/`. Adapt parameter
+names, ranges, and simulation settings to your iEBE configuration.
+
+## YAML configuration
 
 ```yaml
 output_dir: ./output
-random_seed: 7
+random_seed: 17
 
 sampling:
   method: latin_hypercube
   n_design_points: 4
 
 parameters:
-  - name: eta_over_s
-    prior: uniform
-    bounds: [0.08, 0.24]
   - name: tau0
     prior: uniform
-    bounds: [0.2, 1.0]
+    bounds: [0.20, 0.80]
+    output_names: [maxtime, Initial_time_tau_0]  # Optional aliases
+
+bayes_file_sets:  # Optional; omit for a flat bayes_files/ directory
+  - name: no_afterburner
+    fixed_parameters:
+      - name: perform_decays
+        value: 0
+  - name: decays
+  - name: urqmd
 ```
 
-Notes:
+- Only uniform priors and Latin hypercube sampling are supported. Bounds must
+  increase, and both bounds and their difference must be finite.
+- A fixed `random_seed` reproduces the same design. Omitting it generates a new
+  random design on each run.
+- YAML output paths are relative to the config file; `--output-dir` paths are
+  relative to the current directory. Both accept `~` and `.`. The default is
+  `output/` beside the config file.
+- CSV columns retain logical parameter names, such as `tau0`. Each `.dat` file
+  uses `output_names` when supplied, otherwise the logical name. Fixed values
+  appear first in each set's files and are omitted from CSV.
+- Parameter names and aliases start with a letter or `_` and contain only ASCII
+  letters, digits, and `_`. The logical name `index` is reserved for CSV. Set
+  names contain only ASCII letters, digits, `_`, and `-`.
+- Unknown keys, duplicate names, output-name collisions, and nonfinite numbers
+  are rejected. Fixed parameters cannot override sampled output names.
 
-- `output_dir` is optional and defaults to `./output` relative to the config file.
-- `random_seed` is optional.
-- Indices are 0-based.
-- Numeric values are written with a stable `%.12g`-style format.
+## Use the generated files
 
-## Output layout
-
-Running the tool creates:
+Every run produces `design_points.csv` with zero-based indices and all sampled
+parameters. The basic examples produce `bayes_files/bayes_file_0.dat`, etc.
+The three-set example produces:
 
 ```text
-output/
+output/my_design/
   design_points.csv
   bayes_files/
-    bayes_file_0.dat
-    bayes_file_1.dat
-    ...
+    no_afterburner/bayes_file_0.dat ... bayes_file_255.dat
+    decays/bayes_file_0.dat ... bayes_file_255.dat
+    urqmd/bayes_file_0.dat ... bayes_file_255.dat
 ```
 
-`design_points.csv` contains one header row followed by one row per design point.
+For design point 0 with decays, select
+`output/my_design/bayes_files/decays/bayes_file_0.dat` as the Bayesian parameter
+input in your iEBE launch workflow. Use the matching iEBE simulation settings;
+directory names alone do not select the afterburner. Equal indices across sets
+share the same sampled values. `perform_decays 0` is added only to the
+`no_afterburner` set.
 
-Each `bayes_file_<index>.dat` contains lines like:
+Files contain one `parameter value` pair per line, with 12 significant digits.
+Generated outputs are ignored by Git.
 
-```text
-eta_over_s 0.141337979113
-tau0 0.57831948046
-```
+## Reruns
+
+The generator owns `design_points.csv` and the **entire** `bayes_files/` tree in
+the chosen destination. A successful rerun replaces both, removing old points
+and sets. Keep other files outside that tree; unrelated files beside it are
+preserved. Symlinks and incompatible objects at these two destinations are
+rejected.
+
+New output is staged on the same filesystem before replacement. Publication
+failures trigger restoration of the previous output. If restoration fails, the
+error reports where recovery files were retained. Use one writer per output
+directory. Replacement is not an atomic two-artifact transaction across power
+loss or forced process termination; use separate run directories when needed.
 
 ## Development
 
-Run the test suite with:
-
 ```bash
-pytest
+python -m pip install -e '.[dev]'
+python -m pytest
 ```

@@ -1,17 +1,14 @@
-output_dir: ./output
+output_dir: ../output/basic
 random_seed: 17
 
 sampling:
   method: latin_hypercube
-  n_design_points: 150
+  n_design_points: 4
 
-parameters:  #be careful to match the parameter names with iEBE
-  - name: eta_over_s
+parameters:
+  - name: QsmuRatio
     prior: uniform
-    bounds: [0.08, 0.24]
-  - name: tau0
+    bounds: [0.55, 0.90]
+  - name: T_freeze
     prior: uniform
-    bounds: [0.2, 1.0]
-  - name: Tswitch
-    prior: uniform
-    bounds: [0.13, 0.18]
+    bounds: [0.135, 0.165]

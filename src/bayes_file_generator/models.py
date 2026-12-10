@@ -15,6 +15,13 @@ class PriorSpec:
 class ParameterSpec:
     name: str
     prior: PriorSpec
+    output_names: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class BayesFileSet:
+    name: str
+    fixed_parameters: tuple[tuple[str, float], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -30,6 +37,7 @@ class AppConfig:
     random_seed: int | None
     sampling: SamplingConfig
     parameters: tuple[ParameterSpec, ...]
+    bayes_file_sets: tuple[BayesFileSet, ...] = ()
 
 
 @dataclass(frozen=True)

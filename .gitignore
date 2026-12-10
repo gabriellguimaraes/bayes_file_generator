@@ -16,4 +16,8 @@ dist/
 pip-wheel-metadata/
 
 output/
-examples/output/
+bayes_files/
+design_points.csv
+.bayes-file-generator-*/
+/iebe_design_output/
+/iebe_design_output_crash_safe/

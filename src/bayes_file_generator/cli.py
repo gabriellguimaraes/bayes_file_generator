@@ -22,7 +22,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-o",
         "--output-dir",
-        type=Path,
         help="Override the output directory defined in the config",
     )
     return parser
